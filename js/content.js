@@ -173,8 +173,13 @@ const SITE = {
   //   upcoming  true for a year you haven't started yet (shown as a
   //             silhouette until you add its terms and remove this)
   //   terms     semesters. "status" is optional, e.g. "In progress".
-  //   courses   code and name. Add resume: true to also list a course
-  //             in the Coursework section of the resume page.
+  //   courses   code, name and credits (credit hours, which are the XP
+  //             in the Course Quest game). Add resume: true to also list
+  //             a course in the Coursework section of the resume page.
+  //
+  // A semester's status decides its courses' state in the game: no
+  // status = cleared, a status with "progress" in it = in progress,
+  // anything else (like "Registered") = up next.
   coursework: [
     {
       year: "Freshman year",
@@ -185,44 +190,44 @@ const SITE = {
         {
           term: "Transfer credit",
           courses: [
-            { code: "MATH 151", name: "Engineering Math I" },
-            { code: "MATH 152", name: "Engineering Math II" },
-            { code: "CSCE 110", name: "Programming I" },
-            { code: "ECON 203", name: "Principles of Economics" },
-            { code: "ENGL 104", name: "Composition & Rhetoric" },
-            { code: "ENGL 203", name: "Writing About Literature" },
-            { code: "ENGL 241", name: "Advanced Composition" },
-            { code: "GEOG 201", name: "Intro to Human Geography" },
-            { code: "HIST 104", name: "World History Since 1500" },
-            { code: "HIST 105", name: "History of the U.S." },
-            { code: "HIST 106", name: "History of the U.S." },
-            { code: "PHYS 202", name: "College Physics" },
-            { code: "PHYS 205", name: "Concepts of Physics" },
-            { code: "PHYS 207", name: "Electricity & Magnetism for Engineers & Scientists" },
-            { code: "PHYS 227", name: "Electricity & Magnetism Lab" },
-            { code: "POLS 206", name: "American National Government" },
+            { code: "MATH 151", name: "Engineering Math I", credits: 4 },
+            { code: "MATH 152", name: "Engineering Math II", credits: 4 },
+            { code: "CSCE 110", name: "Programming I", credits: 4 },
+            { code: "ECON 203", name: "Principles of Economics", credits: 3 },
+            { code: "ENGL 104", name: "Composition & Rhetoric", credits: 3 },
+            { code: "ENGL 203", name: "Writing About Literature", credits: 3 },
+            { code: "ENGL 241", name: "Advanced Composition", credits: 3 },
+            { code: "GEOG 201", name: "Intro to Human Geography", credits: 3 },
+            { code: "HIST 104", name: "World History Since 1500", credits: 3 },
+            { code: "HIST 105", name: "History of the U.S.", credits: 3 },
+            { code: "HIST 106", name: "History of the U.S.", credits: 3 },
+            { code: "PHYS 202", name: "College Physics", credits: 4 },
+            { code: "PHYS 205", name: "Concepts of Physics", credits: 4 },
+            { code: "PHYS 207", name: "Electricity & Magnetism for Engineers & Scientists", credits: 3 },
+            { code: "PHYS 227", name: "Electricity & Magnetism Lab", credits: 1 },
+            { code: "POLS 206", name: "American National Government", credits: 3 },
           ],
         },
         {
           term: "Fall 2025",
           courses: [
-            { code: "CHEM 107", name: "General Chemistry for Engineers" },
-            { code: "CHEM 117", name: "General Chemistry for Engineers Lab" },
-            { code: "ENGR 102", name: "Engineering Lab I: Computation (Honors)" },
-            { code: "FYEX 101", name: "Hullabaloo U" },
-            { code: "MATH 251", name: "Engineering Math III" },
-            { code: "POLS 207", name: "State & Local Government" },
-            { code: "ENGR 181", name: "Engineering Honors Seminar I" },
+            { code: "CHEM 107", name: "General Chemistry for Engineers", credits: 3 },
+            { code: "CHEM 117", name: "General Chemistry for Engineers Lab", credits: 1 },
+            { code: "ENGR 102", name: "Engineering Lab I: Computation (Honors)", credits: 2 },
+            { code: "FYEX 101", name: "Hullabaloo U", credits: 0 },
+            { code: "MATH 251", name: "Engineering Math III", credits: 3 },
+            { code: "POLS 207", name: "State & Local Government", credits: 3 },
+            { code: "ENGR 181", name: "Engineering Honors Seminar I", credits: 1 },
           ],
         },
         {
           term: "Spring 2026",
           courses: [
-            { code: "CSCE 120", name: "Program Design & Concepts", resume: true },
-            { code: "ENGR 216", name: "Experimental Physics & Engineering Lab II: Mechanics (Honors)" },
-            { code: "FILM 215", name: "Global Cinema" },
-            { code: "MATH 308", name: "Differential Equations", resume: true },
-            { code: "PHYS 206", name: "Newtonian Mechanics for Engineers & Scientists" },
+            { code: "CSCE 120", name: "Program Design & Concepts", credits: 3, resume: true },
+            { code: "ENGR 216", name: "Experimental Physics & Engineering Lab II: Mechanics (Honors)", credits: 2 },
+            { code: "FILM 215", name: "Global Cinema", credits: 3 },
+            { code: "MATH 308", name: "Differential Equations", credits: 3, resume: true },
+            { code: "PHYS 206", name: "Newtonian Mechanics for Engineers & Scientists", credits: 3 },
           ],
         },
       ],
@@ -237,21 +242,21 @@ const SITE = {
           term: "Fall 2026",
           status: "In progress",
           courses: [
-            { code: "ECEN 248", name: "Intro to Digital System Design", resume: true },
-            { code: "ECEN 250", name: "Machine Learning", resume: true },
-            { code: "ENGR 217", name: "Experimental Physics & Engineering Lab III: Electricity & Magnetism (Honors)" },
-            { code: "MATH 311", name: "Topics in Applied Math I", resume: true },
-            { code: "PHYS 222", name: "Modern Physics for Engineers" },
+            { code: "ECEN 248", name: "Intro to Digital System Design", credits: 4, resume: true },
+            { code: "ECEN 250", name: "Machine Learning", credits: 3, resume: true },
+            { code: "ENGR 217", name: "Experimental Physics & Engineering Lab III: Electricity & Magnetism (Honors)", credits: 2 },
+            { code: "MATH 311", name: "Topics in Applied Math I", credits: 3, resume: true },
+            { code: "PHYS 222", name: "Modern Physics for Engineers", credits: 3 },
           ],
         },
         {
           term: "Spring 2027",
           status: "Registered",
           courses: [
-            { code: "ECEN 214", name: "Electrical Circuit Theory", resume: true },
-            { code: "ECEN 303", name: "Random Signals & Systems", resume: true },
-            { code: "ECEN 350", name: "Computer Architecture & Design", resume: true },
-            { code: "MATH 401", name: "Advanced Engineering Math", resume: true },
+            { code: "ECEN 214", name: "Electrical Circuit Theory", credits: 4, resume: true },
+            { code: "ECEN 303", name: "Random Signals & Systems", credits: 3, resume: true },
+            { code: "ECEN 350", name: "Computer Architecture & Design", credits: 4, resume: true },
+            { code: "MATH 401", name: "Advanced Engineering Math", credits: 3, resume: true },
           ],
         },
       ],
@@ -273,6 +278,24 @@ const SITE = {
       terms: [],
     },
   ],
+
+  // Course Quest: each subject gets a type, which sets its color and
+  // shows up in the type filters. Any of the 18 type names works.
+  courseTypes: {
+    ECEN: "Electric",
+    CSCE: "Steel",
+    MATH: "Psychic",
+    PHYS: "Fighting",
+    CHEM: "Poison",
+    ENGR: "Fire",
+    ENGL: "Normal",
+    HIST: "Ghost",
+    POLS: "Flying",
+    ECON: "Ground",
+    GEOG: "Grass",
+    FILM: "Fairy",
+    FYEX: "Normal",
+  },
 
   // ---------- Blog ----------
   // Every post needs an entry here AND a file at blog/<slug>.html.

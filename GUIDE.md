@@ -52,6 +52,18 @@ It's filled in from your resume. A few things you might still want to do:
 
 **Adding a photo:** put it in `assets/` (e.g. `assets/me.jpg`), then set `photo: "assets/me.jpg"` in `content.js`. It replaces the initials circle on the links page.
 
+### Course Quest (the coursework game)
+
+The Coursework section on the home page is a small game built from your real classes:
+
+- **XP and level:** each course's `credits` count as XP, and you gain a level for every cleared course. The XP bar shows earned credits as solid and in-progress credits as striped.
+- **States:** a semester with no `status` counts as cleared. A status with "progress" in it (like "In progress") counts as in progress, and anything else (like "Registered") as up next.
+- **Semester gems:** one per semester, shiny once it's cleared. Clicking a gem jumps to that semester.
+- **Types:** `courseTypes` in `content.js` gives each subject a type, which sets its color and its filter button.
+- **Visitors' collection:** opening a course adds it to the visitor's collection, which is saved in their own browser. "Explore a random course" jumps to one they haven't opened yet.
+
+When a semester ends, remove its `status` (its courses become cleared, the XP and level go up, and its gem lights up), then add next semester's classes with their `credits`.
+
 ## Write a blog post
 
 1. Copy `blog/_post-template.html` and rename it, e.g. `blog/my-first-project.html`.
