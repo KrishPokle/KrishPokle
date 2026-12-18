@@ -173,13 +173,13 @@ const SITE = {
   //   upcoming  true for a year you haven't started yet (shown as a
   //             silhouette until you add its terms and remove this)
   //   terms     semesters. "status" is optional, e.g. "In progress".
-  //   courses   code, name and credits (credit hours, which are the XP
-  //             in the Course Quest game). Add resume: true to also list
-  //             a course in the Coursework section of the resume page.
+  //   courses   code, name and credits (credit hours). Add resume: true
+  //             to also list a course in the Coursework section of the
+  //             resume page.
   //
-  // A semester's status decides its courses' state in the game: no
-  // status = cleared, a status with "progress" in it = in progress,
-  // anything else (like "Registered") = up next.
+  // A semester's status decides how its courses are marked: no status
+  // = cleared, a status with "progress" in it = in progress, anything
+  // else (like "Registered") = up next.
   coursework: [
     {
       year: "Freshman year",
@@ -279,8 +279,8 @@ const SITE = {
     },
   ],
 
-  // Course Quest: each subject gets a type, which sets its color and
-  // shows up in the type filters. Any of the 18 type names works.
+  // Each subject gets a type, which sets its color in a course's entry
+  // window. Any of the 18 type names works.
   courseTypes: {
     ECEN: "Electric",
     CSCE: "Steel",
@@ -296,6 +296,55 @@ const SITE = {
     FILM: "Fairy",
     FYEX: "Normal",
   },
+
+  // ---------- Road trip ----------
+  // The map at the top of Coursework: you drive from stop to stop, in
+  // this order. lat and lon place the pin (right-click a spot on Google
+  // Maps to copy them).
+  //   icon        "school", "trophy", "clipboard" or "university"
+  //   story       a sentence or two about the place
+  //   via         optional [lat, lon] points the road passes through
+  //               on the way from the previous stop
+  //   coursework  true lists your semesters at this stop
+  roadTrip: [
+    {
+      place: "Frisco",
+      name: "Liberty High School",
+      lat: 33.15,
+      lon: -96.82,
+      icon: "school",
+      story: "I went to high school here, at Liberty High School.",
+    },
+    {
+      place: "Plano",
+      name: "Texas Slam",
+      lat: 33.02,
+      lon: -96.7,
+      icon: "trophy",
+      story: "I worked at the Texas Slam here.",
+      via: [[33.1, -96.8], [33.05, -96.74]],
+    },
+    {
+      place: "Dallas",
+      name: "SMU",
+      lat: 32.84,
+      lon: -96.78,
+      icon: "clipboard",
+      story: "I worked as a site director at SMU.",
+      via: [[32.95, -96.73], [32.89, -96.76]],
+    },
+    {
+      place: "College Station",
+      name: "Texas A&M University",
+      lat: 30.61,
+      lon: -96.34,
+      icon: "university",
+      story: "I'm studying electrical engineering here, and it's where all of my courses are.",
+      // I-45 south to Madisonville, then Highway 21 west through Bryan.
+      via: [[32.78, -96.8], [32.33, -96.62], [32.09, -96.47], [31.72, -96.16], [31.46, -96.06], [31.26, -95.98], [30.95, -95.91], [30.8, -96.15], [30.67, -96.37]],
+      coursework: true,
+    },
+  ],
 
   // ---------- Blog ----------
   // Every post needs an entry here AND a file at blog/<slug>.html.

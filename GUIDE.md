@@ -20,7 +20,7 @@ Then open http://localhost:8000. Refresh the page after each change you make.
 
 ```
 index.html            Home page
-resume.html           Resume (has a "Save as PDF" button)
+resume.html           Resume (with a button that downloads your PDF)
 links.html            Link-in-bio page for Instagram, TikTok, etc.
 blog/
   index.html          List of all posts
@@ -30,6 +30,7 @@ css/style.css         All the styling, including both themes
 js/content.js         ← YOUR INFO. Edit this one.
 js/main.js            Fills the pages in using content.js
 js/theme.js           Remembers which theme a visitor picked
+js/texas.js           Map data for the road trip (outline, roads, towns)
 assets/               Images (favicon, your photo)
 ```
 
@@ -52,17 +53,21 @@ It's filled in from your resume. A few things you might still want to do:
 
 **Adding a photo:** put it in `assets/` (e.g. `assets/me.jpg`), then set `photo: "assets/me.jpg"` in `content.js`. It replaces the initials circle on the links page.
 
-### Course Quest (the coursework game)
+### Road trip (top of Coursework)
 
-The Coursework section on the home page is a small game built from your real classes:
+The Coursework section opens with a map of Texas you drive around. It starts zoomed out on the whole state; press **Start the trip** and the camera zooms in and follows your car from stop to stop along the highways. Click a pin or a numbered stop to drive there, or use the arrow keys. Each stop shows a postcard, and visitors' visited stops get a green check, saved in their own browser.
 
-- **XP and level:** each course's `credits` count as XP, and you gain a level for every cleared course. The XP bar shows earned credits as solid and in-progress credits as striped.
-- **States:** a semester with no `status` counts as cleared. A status with "progress" in it (like "In progress") counts as in progress, and anything else (like "Registered") as up next.
-- **Semester gems:** one per semester, shiny once it's cleared. Clicking a gem jumps to that semester.
-- **Types:** `courseTypes` in `content.js` gives each subject a type, which sets its color and its filter button.
-- **Visitors' collection:** opening a course adds it to the visitor's collection, which is saved in their own browser. "Explore a random course" jumps to one they haven't opened yet.
+The stops are `roadTrip` in `js/content.js`, in driving order:
 
-When a semester ends, remove its `status` (its courses become cleared, the XP and level go up, and its gem lights up), then add next semester's classes with their `credits`.
+- `place` and `name`, like "Dallas" and "SMU", plus a `story` sentence.
+- `lat` and `lon` place the pin. Right-click a spot on Google Maps to copy them.
+- `icon` is "school", "trophy", "clipboard" or "university".
+- `via` (optional) is a list of `[lat, lon]` points the road passes through on the way from the previous stop, so the drive follows real highways.
+- `coursework: true` lists your semesters on that stop's postcard; each one jumps to its courses below.
+
+The map itself (state outline, highways, towns) is in `js/texas.js`.
+
+Below the map, **Every course, by year** lists every class. Click one to open its details: type, semester, credits and status. A semester with no `status` counts as cleared; one with "progress" in its status is in progress; anything else (like "Registered") is up next. `courseTypes` in `content.js` sets each subject's type color.
 
 ## Write a blog post
 

@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="css/style.css">
   <script src="js/theme.js"></script>
   <script src="js/content.js" defer></script>
+  <script src="js/texas.js" defer></script>
   <script src="js/main.js" defer></script>
 </head>
 
@@ -47,13 +48,16 @@
 
     <section class="section container split" id="coursework">
       <h2>Coursework</h2>
-      <!-- Course Quest: a stats panel, type filters, then one stage per
-           school year whose courses open as cards. In the Pokémon theme
-           each stage also evolves as you scroll down to it. -->
+      <!-- A road trip around Texas (stops are in roadTrip in js/content.js),
+           then every course by school year. Each course opens as a card. In
+           the Pokémon theme each year also evolves as you scroll to it. -->
       <div class="course-game" id="course-game">
-        <div class="course-hud" data-render="course-hud"></div>
-        <div class="course-filters" role="group" aria-label="Highlight courses by type" data-render="course-filters"></div>
-        <p class="sr-only" id="course-game-status" aria-live="polite"></p>
+        <div class="road-trip" id="road-trip" data-render="road-trip"></div>
+        <p class="sr-only" id="road-trip-status" aria-live="polite"></p>
+        <div class="course-list-head">
+          <h3 class="course-list-title">Every course, by year</h3>
+          <ul class="course-legend" aria-label="What the dots mean" data-render="course-legend"></ul>
+        </div>
         <ol class="evolution" data-render="evolution"></ol>
       </div>
     </section>
