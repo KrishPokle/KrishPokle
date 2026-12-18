@@ -83,10 +83,9 @@
       )
       .join("");
 
-  /* ---------- Course Quest: the coursework game ----------
-     Every course becomes a card you can open. Credit hours are XP,
-     each cleared course is a level, each semester is a badge, and
-     visitors collect the courses they open. */
+  /* ---------- Coursework: course cards ----------
+     Every course on the home page is a card that opens an entry window
+     with its type, semester, credits and status. */
 
   // A semester's state, from its status:
   //   cleared   no status (it's finished)
@@ -137,6 +136,78 @@
       </h4>
       <ul class="courses">${COURSES.filter((course) => course.termRef === term).map(courseCard).join("")}</ul>
     </div>`;
+
+  /* ---------- Road trip: map geometry ----------
+     Latitude and longitude become x and y on the map, with x squeezed
+     a little so Texas keeps its shape. The map data is in texas.js,
+     which only the home page loads. */
+
+  const HAS_MAP = typeof TEXAS !== "undefined";
+  const SQUEEZE = Math.cos((31 * Math.PI) / 180); // Texas sits around 31°N
+  const SCALE = 80; // map units per degree of latitude
+  const MAP = HAS_MAP
+    ? {
+        width: (TEXAS.bounds.east - TEXAS.bounds.west) * SQUEEZE * SCALE,
+        height: (TEXAS.bounds.north - TEXAS.bounds.south) * SCALE,
+      }
+    : { width: 0, height: 0 };
+
+  const project = (lat, lon) => [
+    +((lon - TEXAS.bounds.west) * SQUEEZE * SCALE).toFixed(1),
+    +((TEXAS.bounds.north - lat) * SCALE).toFixed(1),
+  ];
+
+  // [[lat, lon], ...] -> an SVG path through those points.
+  const mapPath = (points, closed = false) =>
+    points.map(([lat, lon], i) => `${i ? "L" : "M"}${project(lat, lon).join(" ")}`).join("") + (closed ? "Z" : "");
+
+  // The stops from content.js, each with its spot on the map.
+  const TRIP = HAS_MAP
+    ? (SITE.roadTrip || []).map((stop) => {
+        const [x, y] = project(stop.lat, stop.lon);
+        return { ...stop, x, y };
+      })
+    : [];
+
+  // The road from stop i-1 to stop i, through its "via" points, as one
+  // smooth curve (each point-to-point piece is a Bézier curve whose
+  // handles follow the points on either side).
+  const legPath = (i) => {
+    const via = (TRIP[i].via || []).map(([lat, lon]) => {
+      const [x, y] = project(lat, lon);
+      return { x, y };
+    });
+    const points = [TRIP[i - 1], ...via, TRIP[i]];
+    let d = `M${points[0].x} ${points[0].y}`;
+    for (let k = 0; k < points.length - 1; k++) {
+      const [p0, p1, p2, p3] = [points[k - 1] || points[k], points[k], points[k + 1], points[k + 2] || points[k + 1]];
+      const c1 = [p1.x + (p2.x - p0.x) / 6, p1.y + (p2.y - p0.y) / 6].map((v) => v.toFixed(1));
+      const c2 = [p2.x - (p3.x - p1.x) / 6, p2.y - (p3.y - p1.y) / 6].map((v) => v.toFixed(1));
+      d += ` C${c1.join(" ")} ${c2.join(" ")} ${p2.x} ${p2.y}`;
+    }
+    return d;
+  };
+
+  // Stop icons, drawn with lines on a 24×24 grid.
+  const TRIP_ICONS = {
+    school: '<path d="M3 21h18M5 21V11l7-5 7 5v10M10 21v-5h4v5M12 6V2.5h4V5h-4"/>',
+    trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M9 18h6v3H9z"/>',
+    clipboard: '<path d="M7 4H5v17h14V4h-2M9 2.5h6v3H9zM8 10h8M8 14h8M8 18h5"/>',
+    university: '<path d="M3 9l9-5 9 5M4 9h16M6 10v8M10 10v8M14 10v8M18 10v8M4 18h16M3 21h18"/>',
+  };
+
+  // The car, seen from above and pointing right (the way it drives).
+  const CAR = `
+    <rect class="car-wheel" x="-12" y="-11" width="8" height="4" rx="1.5"/>
+    <rect class="car-wheel" x="5" y="-11" width="8" height="4" rx="1.5"/>
+    <rect class="car-wheel" x="-12" y="7" width="8" height="4" rx="1.5"/>
+    <rect class="car-wheel" x="5" y="7" width="8" height="4" rx="1.5"/>
+    <rect class="car-body" x="-18" y="-9" width="36" height="18" rx="6"/>
+    <rect class="car-glass" x="3" y="-7" width="7" height="14" rx="2"/>
+    <rect class="car-glass" x="-13" y="-6.5" width="5" height="13" rx="2"/>
+    <rect class="car-roof" x="-7" y="-6" width="9" height="12" rx="2"/>
+    <rect class="car-light" x="15.5" y="-7" width="2.5" height="3.5" rx="1"/>
+    <rect class="car-light" x="15.5" y="3.5" width="2.5" height="3.5" rx="1"/>`;
 
   // Drawings for the coursework stages (Pokémon theme). They're
   // original SVG shapes in a 100×100 box: an egg, then a flame that
@@ -362,77 +433,79 @@
         })
         .join(""),
 
-    // Course Quest's stats panel: level, XP bar, a badge per semester,
-    // and the visitor's own collection of courses they've opened.
-    "course-hud": () => {
-      if (!COURSES.length) return "";
-      const inState = (state) => COURSES.filter((course) => course.state === state);
-      const xp = (list) => list.reduce((total, course) => total + course.credits, 0);
-      const cleared = inState("cleared");
-      const earned = xp(cleared);
-      const active = xp(inState("active"));
-      const upcoming = xp(inState("upcoming"));
-      const share = (part) => `${((part / (earned + active + upcoming)) * 100).toFixed(2)}%`;
+    // What the status dots on the course cards mean.
+    "course-legend": () => `
+      <li><span class="course-state state-cleared"></span>Cleared</li>
+      <li><span class="course-state state-active"></span>In progress</li>
+      <li><span class="course-state state-upcoming"></span>Up next</li>`,
 
-      // Gem colors for the semester badges, in order.
-      const GEMS = ["#F7D02C", "#6390F0", "#7AC74C", "#EE8130", "#F95587", "#96D9D6", "#A98FF3"];
-      const badges = TERMS.map((term, i) => {
-        const state = termState(term);
+    // The road trip: a map of Texas you drive around (main.js sets it
+    // in motion further down), the stops as buttons, and a postcard
+    // for the stop you're at.
+    "road-trip": () => {
+      if (!TRIP.length) return "";
+      const land = mapPath(TEXAS.border, true);
+      const roads = TEXAS.highways.map((road) => `<path d="${mapPath(road)}"/>`).join("");
+      const legs = TRIP.slice(1).map((stop, i) => `<path class="trip-leg" data-leg="${i + 1}" d="${legPath(i + 1)}"/>`).join("");
+      // Skip towns that are already one of your stops (the pin labels them).
+      const towns = TEXAS.towns.filter((town) => !TRIP.some((stop) => stop.place === town.name)).map((town) => {
+        const [x, y] = project(...town.at);
+        const left = town.side === "left";
         return `
-          <li>
-            <button type="button" class="badge badge-${state}" data-jump="${termId(term)}" style="--gem: ${GEMS[i % GEMS.length]}"
-              aria-label="${esc(term.term)}, ${STATE_NAMES[state]}. Jump to this semester.">
-              <span class="badge-gem" aria-hidden="true"></span>
-              <span class="badge-label" aria-hidden="true">${esc(term.term)}</span>
-            </button>
-          </li>`;
+          <g class="map-town${town.major ? " is-major" : ""}" data-x="${x}" data-y="${y}">
+            <circle r="3"/>
+            <text x="${left ? -6 : 6}" y="4" text-anchor="${left ? "end" : "start"}">${esc(town.name)}</text>
+          </g>`;
       }).join("");
-
+      const regions = TEXAS.regions.map((region) => {
+        const [x, y] = project(...region.at);
+        return `<g class="map-region" data-x="${x}" data-y="${y}"><text text-anchor="middle">${esc(region.name)}</text></g>`;
+      }).join("");
+      const pins = TRIP.map((stop, i) => `
+        <g class="trip-pin" data-stop="${i}" data-x="${stop.x}" data-y="${stop.y}">
+          <circle class="pin-ring" r="27"/>
+          <circle class="pin-body" r="20"/>
+          <g class="pin-icon" transform="translate(-11 -11) scale(0.92)">${TRIP_ICONS[stop.icon] || TRIP_ICONS.school}</g>
+          <g class="pin-check" transform="translate(15 -15)"><circle r="7.5"/><path d="M-3.5 0 L-1 2.5 L3.5 -2.5"/></g>
+          <text class="pin-label" y="38" text-anchor="middle">${esc(stop.place)}</text>
+        </g>`).join("");
+      const chips = TRIP.map((stop, i) => `
+        <li>
+          <button type="button" class="trip-chip" data-go="${i}">
+            <span class="trip-chip-number" aria-hidden="true">${i + 1}</span>
+            <span>${esc(stop.place)}<span class="sr-only">: ${esc(stop.name)}</span></span>
+          </button>
+        </li>`).join("");
+      const mini = (cls) => `<path class="${cls}" d="${land}"/>`;
       return `
-        <div class="hud-top">
-          <div>
-            <p class="hud-title">Course Quest</p>
-            <p class="hud-player">
-              ${esc(SITE.name.split(" ")[0])}
-              <span class="hud-level" title="One level for every course cleared">Lv. <span data-count="${cleared.length}">${cleared.length}</span></span>
-            </p>
-          </div>
-          <div class="hud-collection">
-            <p><span data-collection>0</span> / ${COURSES.length} courses discovered</p>
-            <button type="button" class="button hud-explore" data-explore>Explore a random course</button>
+        <div class="trip-map">
+          <svg class="trip-svg" viewBox="0 0 ${MAP.width} ${MAP.height}" role="img"
+            aria-label="Map of Texas showing the road trip from ${esc(TRIP[0].place)} to ${esc(TRIP[TRIP.length - 1].place)}">
+            <rect class="map-sea" x="-2000" y="-2000" width="${MAP.width + 4000}" height="${MAP.height + 4000}"/>
+            <path class="map-land" d="${land}"/>
+            <g class="map-roads">${roads}</g>
+            <g class="trip-route">${legs}</g>
+            <g class="map-labels">${regions}${towns}</g>
+            <g class="trip-pins">${pins}</g>
+            <g class="trip-car" aria-hidden="true">${CAR}</g>
+          </svg>
+          <svg class="trip-mini" viewBox="0 0 ${MAP.width} ${MAP.height}" aria-hidden="true">
+            ${mini("mini-land")}
+            <rect class="mini-view"/>
+            <circle class="mini-car" r="22"/>
+          </svg>
+          <button type="button" class="trip-zoom" data-trip="zoom">Whole map</button>
+          <div class="trip-start">
+            <p>Hop in: this road trip runs through the places that got me to Texas A&M.</p>
+            <button type="button" class="button" data-trip="start">Start the trip</button>
           </div>
         </div>
-        <div class="xp" role="img" aria-label="${earned} XP earned, ${active} in progress, ${upcoming} registered">
-          <span class="xp-fill xp-earned" style="--share: ${share(earned)}"></span>
-          <span class="xp-fill xp-active" style="--share: ${share(active)}"></span>
+        <div class="trip-controls">
+          <button type="button" class="trip-step" data-trip="back" aria-label="Drive back to the previous stop">◀</button>
+          <ol class="trip-chips">${chips}</ol>
+          <button type="button" class="trip-step" data-trip="next" aria-label="Drive to the next stop">▶</button>
         </div>
-        <p class="xp-caption">
-          <strong><span data-count="${earned}">${earned}</span> XP</strong> earned from ${cleared.length} cleared courses
-          (1 XP per credit hour), with ${active} more in progress and ${upcoming} registered.
-        </p>
-        <ul class="hud-badges">${badges}</ul>
-        <p class="hud-hint">Open a course to add it to your collection. Find all ${COURSES.length} to complete it.</p>
-        <ul class="course-legend" aria-hidden="true">
-          <li><span class="course-state state-cleared"></span>Cleared</li>
-          <li><span class="course-state state-active"></span>In progress</li>
-          <li><span class="course-state state-upcoming"></span>Up next</li>
-        </ul>
-        <p class="hud-complete" hidden>Collection complete! You've discovered every course.</p>`;
-    },
-
-    // Buttons that highlight one type of course, most common first.
-    "course-filters": () => {
-      const types = [...new Set(COURSES.map((course) => course.type))];
-      const count = (type) => COURSES.filter((course) => course.type === type).length;
-      types.sort((a, b) => count(b) - count(a));
-      const chip = (value, label, n, typed = false) => `
-        <button type="button" class="filter-chip" data-filter="${value}"${typed ? ` data-type="${value}"` : ""} aria-pressed="${value === "all"}">
-          ${label} <span class="filter-count">${n}</span>
-        </button>`;
-      return (
-        chip("all", "All", COURSES.length) +
-        types.map((type) => chip(esc(type.toLowerCase()), esc(type), count(type), true)).join("")
-      );
+        <div class="trip-postcard"></div>`;
     },
 
     avatar: () => (SITE.photo ? `<img src="${esc(url(SITE.photo))}" alt="">` : esc(initials())),
@@ -577,46 +650,20 @@
     updateEggs();
   }
 
-  /* ---------- Course Quest: making it playable ---------- */
+  /* ---------- Course entry window ----------
+     Clicking a course card opens a window with its details. */
 
   const game = document.getElementById("course-game");
+  const smooth = reduceMotion ? "auto" : "smooth";
+
   if (game && COURSES.length) {
-    const status = document.getElementById("course-game-status");
-    const smooth = reduceMotion ? "auto" : "smooth";
-
-    // The visitor's collection: codes of the courses they've opened,
-    // saved in their browser so it's still there when they come back.
-    let seen = new Set();
-    try {
-      seen = new Set(JSON.parse(localStorage.getItem("course-quest") || "[]"));
-    } catch (error) {}
-    const save = () => {
-      try {
-        localStorage.setItem("course-quest", JSON.stringify([...seen]));
-      } catch (error) {}
-    };
-    const discovered = () => COURSES.filter((course) => seen.has(course.code)).length;
-
-    const refreshCollection = () => {
-      game.querySelectorAll(".course[data-code]").forEach((item) => {
-        item.classList.toggle("is-seen", seen.has(item.dataset.code));
-      });
-      game.querySelector("[data-collection]").textContent = discovered();
-      const complete = discovered() === COURSES.length;
-      game.classList.toggle("is-complete", complete);
-      game.querySelector(".hud-complete").hidden = !complete;
-    };
-    refreshCollection();
-
-    // The entry window that opens for a course. It's built once, and
-    // each course just fills in its fields.
+    // Built once; each course just fills in the fields.
     const entry = document.createElement("dialog");
     entry.className = "course-entry";
     entry.setAttribute("aria-labelledby", "course-entry-name");
     entry.innerHTML = `
       <div class="entry-frame">
         <div class="entry-screen">
-          <p class="entry-intro" data-field="intro" hidden></p>
           <p class="entry-code" data-field="code"></p>
           <h3 class="entry-name" id="course-entry-name" data-field="name"></h3>
           <p class="entry-type" data-field="type"></p>
@@ -625,7 +672,6 @@
             <div><dt>Credits</dt><dd data-field="credits"></dd></div>
             <div><dt>Status</dt><dd data-field="status"></dd></div>
           </dl>
-          <p class="entry-xp" data-field="xp"></p>
         </div>
         <div class="entry-controls">
           <button type="button" class="entry-nav" data-entry="prev" aria-label="Previous course">◀</button>
@@ -638,17 +684,9 @@
     const field = (name) => entry.querySelector(`[data-field="${name}"]`);
     let current = 0;
 
-    const showCourse = (index, intro = "") => {
+    const showCourse = (index) => {
       current = (index + COURSES.length) % COURSES.length;
       const course = COURSES[current];
-      const isNew = !seen.has(course.code);
-      seen.add(course.code);
-      save();
-      refreshCollection();
-
-      const finished = isNew && discovered() === COURSES.length;
-      field("intro").hidden = !(intro || finished);
-      field("intro").textContent = finished ? "That's all of them. Collection complete!" : intro;
       entry.dataset.type = course.type.toLowerCase(); // sets the window's color stripe
       field("code").textContent = course.code;
       field("name").textContent = course.name;
@@ -656,11 +694,6 @@
       field("term").textContent = course.termName;
       field("credits").textContent = course.credits;
       field("status").textContent = course.status;
-      field("xp").textContent = !course.credits
-        ? "No credit hours, so no XP."
-        : course.state === "cleared"
-          ? `+${course.credits} XP earned`
-          : `+${course.credits} XP when cleared`;
       field("count").textContent = `${current + 1} / ${COURSES.length}`;
       if (!entry.open) entry.showModal();
     };
@@ -681,79 +714,291 @@
       if (event.key === "ArrowRight") showCourse(current + 1);
     });
 
-    // Explore: jump to a random course the visitor hasn't opened yet.
-    const explore = () => {
-      const unseen = COURSES.filter((course) => !seen.has(course.code));
-      const pool = unseen.length ? unseen : COURSES;
-      const pick = pool[Math.floor(Math.random() * pool.length)];
-      const card = game.querySelector(`[data-course="${pick.index}"]`);
-      card.scrollIntoView({ behavior: smooth, block: "center" });
-      card.parentElement.classList.add("is-spotted");
-      setTimeout(() => {
-        card.parentElement.classList.remove("is-spotted");
-        showCourse(pick.index, unseen.length ? "You found a new course!" : "You've seen them all, but here's one again.");
-      }, reduceMotion ? 0 : 700);
-    };
-
-    // Highlight one type of course and fade the rest.
-    const filterBy = (value, chip) => {
-      game.querySelectorAll("[data-filter]").forEach((other) => other.setAttribute("aria-pressed", String(other === chip)));
-      const matches = COURSES.filter((course) => value === "all" || course.type.toLowerCase() === value);
-      game.querySelectorAll(".course[data-type]").forEach((item) => {
-        item.classList.toggle("is-dimmed", value !== "all" && item.dataset.type !== value);
-      });
-      status.textContent = value === "all"
-        ? `Showing all ${COURSES.length} courses.`
-        : `Highlighting ${matches.length} ${chip.firstChild.textContent.trim()} courses.`;
-    };
-
     game.addEventListener("click", (event) => {
       const card = event.target.closest("[data-course]");
       if (card) showCourse(Number(card.dataset.course));
 
-      const chip = event.target.closest("[data-filter]");
-      if (chip) filterBy(chip.dataset.filter, chip);
-
-      if (event.target.closest("[data-explore]")) explore();
-
-      // Badges jump to their semester and flash it.
-      const badge = event.target.closest("[data-jump]");
-      if (badge) {
-        const term = document.getElementById(badge.dataset.jump);
+      // Semester buttons (on the College Station postcard) jump down to
+      // that semester's courses and flash them.
+      const jump = event.target.closest("[data-jump]");
+      if (jump) {
+        const term = document.getElementById(jump.dataset.jump);
         term.scrollIntoView({ behavior: smooth, block: "start" });
         term.classList.remove("is-flashing");
-        void term.offsetWidth; // restart the animation if it's already played
+        void term.offsetWidth; // restart the animation if it already played
         term.classList.add("is-flashing");
       }
     });
+  }
 
-    // The XP bar fills up (and the numbers count up) the first time the
-    // stats panel scrolls into view.
-    const hud = game.querySelector(".course-hud");
-    const fill = () => {
-      hud.classList.add("is-filled");
-      if (reduceMotion) return;
-      hud.querySelectorAll("[data-count]").forEach((number) => {
-        const target = Number(number.dataset.count);
-        const start = performance.now();
-        const tick = (now) => {
-          const t = Math.min(1, (now - start) / 1200);
-          number.textContent = Math.round(target * (1 - Math.pow(1 - t, 3)));
-          if (t < 1) requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      });
+  /* ---------- Road trip: driving around the map ----------
+     The map starts zoomed out on all of Texas. Once you start, the
+     camera zooms in and follows the car from stop to stop along the
+     roads, pulling back a little on long drives. */
+
+  const trip = document.getElementById("road-trip");
+  if (trip && TRIP.length) {
+    const svg = trip.querySelector(".trip-svg");
+    const car = trip.querySelector(".trip-car");
+    const pins = [...trip.querySelectorAll(".trip-pin")];
+    const labels = [...trip.querySelectorAll(".map-town, .map-region")];
+    const legs = [...trip.querySelectorAll(".trip-leg")]; // legs[i - 1] runs from stop i-1 to stop i
+    const chips = [...trip.querySelectorAll("[data-go]")];
+    const postcard = trip.querySelector(".trip-postcard");
+    const zoomButton = trip.querySelector('[data-trip="zoom"]');
+    const backButton = trip.querySelector('[data-trip="back"]');
+    const nextButton = trip.querySelector('[data-trip="next"]');
+    const miniView = trip.querySelector(".mini-view");
+    const miniCar = trip.querySelector(".mini-car");
+    const status = document.getElementById("road-trip-status");
+
+    const ZOOM_PX = 5; // screen pixels per map unit when following the car
+    const SPEED = 90; // map units per second while driving
+
+    // The stops this visitor has been to, saved in their browser.
+    const key = (stop) => `${stop.place}|${stop.name}`;
+    let visited = new Set();
+    try {
+      visited = new Set(JSON.parse(localStorage.getItem("road-trip") || "[]"));
+    } catch (error) {}
+    const saveVisited = () => {
+      try {
+        localStorage.setItem("road-trip", JSON.stringify([...visited]));
+      } catch (error) {}
     };
-    if (reduceMotion || !("IntersectionObserver" in window)) {
-      fill();
-    } else {
-      const hudObserver = new IntersectionObserver((entries) => {
-        if (!entries[0].isIntersecting) return;
-        fill();
-        hudObserver.disconnect();
-      }, { threshold: 0.5 });
-      hudObserver.observe(hud);
-    }
+
+    let current = -1; // the stop you're at, or -1 before the trip starts
+    let driving = false;
+    let bump = 0; // extra zoom-out during a long drive
+    const carAt = { x: TRIP[0].x, y: TRIP[0].y, angle: 0 };
+
+    /* The camera: the centre (x, y) and width (w) of what's on screen,
+       in map units. "aim" says where it should be heading. */
+    const width = () => svg.getBoundingClientRect().width || 600;
+    const aspect = () => {
+      const box = svg.getBoundingClientRect();
+      return box.width ? box.height / box.width : 0.6;
+    };
+    const borderBox = (() => {
+      const points = TEXAS.border.map(([lat, lon]) => project(lat, lon));
+      const xs = points.map(([x]) => x);
+      const ys = points.map(([, y]) => y);
+      return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+    })();
+    const wholeMap = () => {
+      const w = Math.max(borderBox.x1 - borderBox.x0, (borderBox.y1 - borderBox.y0) / aspect()) * 1.06;
+      return { x: (borderBox.x0 + borderBox.x1) / 2, y: (borderBox.y0 + borderBox.y1) / 2, w };
+    };
+    const followCar = () => ({ x: carAt.x, y: carAt.y, w: (width() / ZOOM_PX) * (1 + bump) });
+    let aim = wholeMap;
+    let camera = null;
+
+    const show = (view) => {
+      camera = view;
+      const h = view.w * aspect();
+      svg.setAttribute("viewBox", `${view.x - view.w / 2} ${view.y - h / 2} ${view.w} ${h}`);
+
+      // Pins, labels and the car stay the same size on screen however far
+      // you zoom, so they're drawn in screen pixels and scaled back here.
+      const pxPerUnit = width() / view.w;
+      const zoomed = Math.min(1, Math.max(0, pxPerUnit / ZOOM_PX)); // 0 = whole map, 1 = following the car
+      const unit = 1 / pxPerUnit;
+      const pinSize = unit * Math.max(0.36, zoomed);
+      pins.forEach((pin) => pin.setAttribute("transform", `translate(${pin.dataset.x} ${pin.dataset.y}) scale(${pinSize})`));
+      labels.forEach((label) => label.setAttribute("transform", `translate(${label.dataset.x} ${label.dataset.y}) scale(${unit})`));
+      car.setAttribute("transform", `translate(${carAt.x} ${carAt.y}) rotate(${carAt.angle}) scale(${unit * Math.max(0.55, zoomed)})`);
+      trip.classList.toggle("is-zoomed", zoomed > 0.55);
+
+      // The corner map: a box for what's on screen and a dot for the car.
+      miniView.setAttribute("x", view.x - view.w / 2);
+      miniView.setAttribute("y", view.y - h / 2);
+      miniView.setAttribute("width", view.w);
+      miniView.setAttribute("height", h);
+      miniCar.setAttribute("cx", carAt.x);
+      miniCar.setAttribute("cy", carAt.y);
+    };
+
+    // Ease the camera toward where it's aiming, a bit each frame.
+    let frame = null;
+    const glide = () => {
+      const goal = aim();
+      if (reduceMotion || !camera) {
+        show(goal);
+        frame = null;
+        return;
+      }
+      const next = {
+        x: camera.x + (goal.x - camera.x) * 0.14,
+        y: camera.y + (goal.y - camera.y) * 0.14,
+        w: camera.w * Math.pow(goal.w / camera.w, 0.14),
+      };
+      show(next);
+      const settled = Math.hypot(goal.x - next.x, goal.y - next.y) < 0.05 && Math.abs(goal.w / next.w - 1) < 0.002;
+      if (settled && !driving) {
+        show(goal);
+        frame = null;
+        return;
+      }
+      frame = requestAnimationFrame(glide);
+    };
+    const moveCamera = () => {
+      if (!frame) frame = requestAnimationFrame(glide);
+    };
+
+    // The postcard for the stop you're at.
+    const postcardFor = (i) => {
+      const stop = TRIP[i];
+      const last = i === TRIP.length - 1;
+      const everywhere = TRIP.every((s) => visited.has(key(s)));
+      const semesters = stop.coursework
+        ? `<p class="postcard-more">My semesters here:</p>
+           <ul class="postcard-semesters">${TERMS.map((term) => `
+             <li><button type="button" data-jump="${termId(term)}">
+               ${esc(term.term)} <span class="postcard-count">${(term.courses || []).length} courses</span>
+               ${term.status ? `<span class="term-status">${esc(term.status)}</span>` : ""}
+             </button></li>`).join("")}
+           </ul>`
+        : "";
+      return `
+        <div class="postcard-icon" aria-hidden="true"><svg viewBox="0 0 24 24">${TRIP_ICONS[stop.icon] || TRIP_ICONS.school}</svg></div>
+        <div class="postcard-text">
+          <p class="postcard-place">Stop ${i + 1} of ${TRIP.length}: ${esc(stop.place)}</p>
+          <h3 class="postcard-name">${esc(stop.name)}</h3>
+          <p class="postcard-story">${esc(stop.story)}</p>
+          ${semesters}
+          ${last
+            ? everywhere ? `<p class="postcard-done">End of the road: you've been to every stop.</p>` : ""
+            : `<button type="button" class="button postcard-next" data-trip="next">Drive to ${esc(TRIP[i + 1].place)}</button>`}
+        </div>`;
+    };
+
+    const arrive = (i) => {
+      current = i;
+      visited.add(key(TRIP[i]));
+      saveVisited();
+      pins.forEach((pin, n) => {
+        pin.classList.toggle("is-current", n === i);
+        pin.classList.toggle("is-visited", visited.has(key(TRIP[n])));
+      });
+      chips.forEach((chip, n) => {
+        if (n === i) chip.setAttribute("aria-current", "step");
+        else chip.removeAttribute("aria-current");
+        chip.classList.toggle("is-visited", visited.has(key(TRIP[n])));
+      });
+      backButton.disabled = i === 0;
+      nextButton.disabled = i === TRIP.length - 1;
+      postcard.innerHTML = postcardFor(i);
+      status.textContent = `Arrived at ${TRIP[i].name} in ${TRIP[i].place}.`;
+      trip.classList.remove("is-driving");
+    };
+
+    // Put the car a given distance along a list of road pieces, facing
+    // the way it's going.
+    const placeCar = (steps, distance) => {
+      for (const step of steps) {
+        if (distance <= step.length || step === steps[steps.length - 1]) {
+          const along = Math.min(step.length, Math.max(0, distance));
+          const at = step.reverse ? step.length - along : along;
+          const point = step.leg.getPointAtLength(at);
+          const ahead = step.leg.getPointAtLength(Math.min(step.length, at + 1));
+          const behind = step.leg.getPointAtLength(Math.max(0, at - 1));
+          const [dx, dy] = step.reverse ? [behind.x - ahead.x, behind.y - ahead.y] : [ahead.x - behind.x, ahead.y - behind.y];
+          carAt.x = point.x;
+          carAt.y = point.y;
+          if (dx || dy) carAt.angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+          return;
+        }
+        distance -= step.length;
+      }
+    };
+
+    const start = () => {
+      trip.classList.add("is-started");
+      aim = followCar;
+      zoomButton.textContent = "Whole map";
+      arrive(0);
+      moveCamera();
+    };
+
+    const drive = (to) => {
+      if (driving || to < 0 || to >= TRIP.length || to === current) return;
+      if (current === -1) {
+        start();
+        if (to > 0) setTimeout(() => drive(to), reduceMotion ? 0 : 900);
+        return;
+      }
+      // The road pieces between here and there, in driving order.
+      const forward = to > current;
+      const steps = [];
+      for (let i = current; i !== to; i += forward ? 1 : -1) {
+        const leg = legs[(forward ? i + 1 : i) - 1];
+        steps.push({ leg, length: leg.getTotalLength(), reverse: !forward });
+      }
+      const total = steps.reduce((sum, step) => sum + step.length, 0);
+      const duration = Math.min(5200, Math.max(900, (total / SPEED) * 1000));
+
+      driving = true;
+      aim = followCar;
+      zoomButton.textContent = "Whole map";
+      trip.classList.add("is-driving");
+      status.textContent = `Driving to ${TRIP[to].place}.`;
+
+      if (reduceMotion) {
+        placeCar(steps, total);
+        driving = false;
+        arrive(to);
+        moveCamera();
+        return;
+      }
+      const began = performance.now();
+      const tick = (now) => {
+        const t = Math.min(1, (now - began) / duration);
+        const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        placeCar(steps, eased * total);
+        bump = Math.min(0.9, total / 250) * Math.sin(Math.PI * t);
+        moveCamera();
+        if (t < 1) {
+          requestAnimationFrame(tick);
+        } else {
+          driving = false;
+          bump = 0;
+          arrive(to);
+          moveCamera();
+        }
+      };
+      requestAnimationFrame(tick);
+    };
+
+    trip.addEventListener("click", (event) => {
+      const action = event.target.closest("[data-trip]")?.dataset.trip;
+      if (action === "start") start();
+      if (action === "next") drive(current + 1);
+      if (action === "back") drive(current - 1);
+      if (action === "zoom") {
+        const zoomingOut = aim !== wholeMap;
+        aim = zoomingOut ? wholeMap : followCar;
+        zoomButton.textContent = zoomingOut ? "Back to the car" : "Whole map";
+        moveCamera();
+      }
+      const chip = event.target.closest("[data-go]");
+      if (chip) drive(Number(chip.dataset.go));
+      const pin = event.target.closest(".trip-pin");
+      if (pin) drive(Number(pin.dataset.stop));
+    });
+
+    // Arrow keys drive back and forth while you're using the road trip.
+    trip.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight") drive(current === -1 ? 0 : current + 1);
+      if (event.key === "ArrowLeft") drive(current - 1);
+    });
+
+    window.addEventListener("resize", () => show(aim()));
+
+    // Before the trip starts: show the stops you've already been to.
+    pins.forEach((pin, n) => pin.classList.toggle("is-visited", visited.has(key(TRIP[n]))));
+    chips.forEach((chip, n) => chip.classList.toggle("is-visited", visited.has(key(TRIP[n]))));
+    backButton.disabled = true;
+    show(wholeMap());
   }
 
   // <body data-title="Resume"> becomes "Resume | Krish Pokle".

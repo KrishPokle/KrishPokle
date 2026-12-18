@@ -631,194 +631,489 @@ img {
   display: none;
 }
 
-/* ---------- Course Quest: the coursework game (home page) ---------- */
+/* ---------- Coursework on the home page ---------- */
 
 .course-game {
   min-width: 0;
 }
 
-/* Stats panel: level, XP bar, semester gems, the visitor's collection. */
-.course-hud {
+/* Road trip: the map you drive around, then the stop chips and a
+   postcard for the stop you're at. Map colors are variables so each
+   theme can repaint it. */
+.road-trip {
+  --map-sea: #E9E1F6;
+  --map-land: #FFFFFF;
+  --map-border: #B9A6DB;
+  --map-road: #DDD2EF;
+  --map-route: var(--accent);
+  --map-text: var(--muted);
+  --pin-body: #FFFFFF;
+  --pin-line: var(--accent-deep, var(--ink));
+  --car-body: #7A1020;
+  margin-bottom: 3rem;
+}
+
+.trip-map {
+  position: relative;
+  overflow: hidden;
+  border: var(--border-width) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--map-sea);
+}
+
+.trip-svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+}
+
+.map-sea {
+  fill: var(--map-sea);
+}
+
+.map-land {
+  fill: var(--map-land);
+  stroke: var(--map-border);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.map-roads path {
+  fill: none;
+  stroke: var(--map-road);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.trip-leg {
+  fill: none;
+  stroke: var(--map-route);
+  stroke-width: 4;
+  stroke-dasharray: 1 8;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Town and region names. Small towns only show zoomed in; regions
+   (Oklahoma, the Gulf...) only zoomed out. */
+.map-town circle {
+  fill: var(--map-text);
+}
+
+.map-town text,
+.map-region text {
+  fill: var(--map-text);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--map-land);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+.map-region text {
+  font-size: 14px;
+  opacity: 0.7;
+  stroke: var(--map-sea);
+}
+
+.map-town,
+.map-region,
+.pin-label {
+  transition: opacity 0.3s ease;
+}
+
+.road-trip:not(.is-zoomed) .map-town:not(.is-major),
+.road-trip:not(.is-zoomed) .pin-label,
+.road-trip.is-zoomed .map-region {
+  opacity: 0;
+}
+
+/* Stop pins. */
+.trip-pin {
+  cursor: pointer;
+}
+
+.pin-body {
+  fill: var(--pin-body);
+  stroke: var(--pin-line);
+  stroke-width: 2.5;
+}
+
+.pin-icon path {
+  fill: none;
+  stroke: var(--pin-line);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pin-ring {
+  fill: none;
+  stroke: var(--map-route);
+  stroke-width: 3;
+  opacity: 0;
+}
+
+.trip-pin.is-current .pin-body {
+  fill: var(--map-route);
+}
+
+.trip-pin.is-current .pin-icon path {
+  stroke: var(--on-accent);
+}
+
+.trip-pin.is-current .pin-ring {
+  animation: pin-pulse 1.6s ease-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes pin-pulse {
+  from { opacity: 0.9; transform: scale(0.75); }
+  to   { opacity: 0; transform: scale(1.35); }
+}
+
+/* A green check on stops this visitor has been to. */
+.pin-check {
+  display: none;
+}
+
+.trip-pin.is-visited .pin-check {
+  display: inline;
+}
+
+.pin-check circle {
+  fill: #3DB64A;
+  stroke: #FFFFFF;
+  stroke-width: 2;
+}
+
+.pin-check path {
+  fill: none;
+  stroke: #FFFFFF;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pin-label {
+  fill: var(--ink);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--map-land);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+
+/* The car. */
+.trip-car {
+  pointer-events: none;
+}
+
+.car-body {
+  fill: var(--car-body);
+  stroke: #1D2333;
+  stroke-width: 1.5;
+}
+
+.car-roof {
+  fill: #A3283A;
+}
+
+.car-glass {
+  fill: #CFEFFF;
+}
+
+.car-wheel {
+  fill: #1D2333;
+}
+
+.car-light {
+  fill: #FFD43B;
+}
+
+/* The corner map, shown while zoomed in. */
+.trip-mini {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 0.75rem;
+  width: 6.5rem;
+  height: auto;
+  border: 2px solid var(--map-border);
+  border-radius: 8px;
+  background: var(--map-sea);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.road-trip.is-zoomed .trip-mini {
+  opacity: 1;
+}
+
+.mini-land {
+  fill: var(--map-land);
+  stroke: var(--map-border);
+  stroke-width: 8;
+}
+
+.mini-view {
+  fill: none;
+  stroke: var(--map-route);
+  stroke-width: 12;
+}
+
+.mini-car {
+  fill: var(--car-body);
+  stroke: #FFFFFF;
+  stroke-width: 6;
+}
+
+.trip-zoom {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* The card over the map before the trip starts. */
+.trip-start {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  width: min(100% - 2rem, 30rem);
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.15);
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.trip-start p {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.road-trip.is-started .trip-start,
+.road-trip:not(.is-started) .trip-zoom,
+.road-trip:not(.is-started) .trip-postcard {
+  display: none;
+}
+
+/* Back / next buttons around a row of stop chips. */
+.trip-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.trip-chips {
+  display: flex;
+  flex: 1;
+  position: relative; /* keeps the chips' hidden screen-reader text inside the row */
+  min-width: 0; /* lets the row shrink and scroll sideways on phones */
+  gap: 0.4rem;
+  overflow-x: auto;
+  margin: 0;
+  padding: 0.15rem;
+  list-style: none;
+}
+
+.trip-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.8rem 0.3rem 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.trip-chip-number {
   display: grid;
-  gap: 0.85rem;
-  margin-bottom: 1rem;
-  padding: 1.25rem 1.5rem;
+  place-items: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  background: var(--surface);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.trip-chip.is-visited .trip-chip-number {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.trip-chip[aria-current="step"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.trip-step {
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.trip-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* The postcard for the stop you're at. */
+.trip-postcard {
+  display: flex;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding: 1.1rem 1.25rem;
   border: var(--border-width) solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
+  transition: opacity 0.2s ease;
 }
 
-.hud-top {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 0.75rem 1.5rem;
+.road-trip.is-driving .trip-postcard {
+  opacity: 0.5;
 }
 
-.hud-title {
+.postcard-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--bg);
+}
+
+.postcard-icon svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.postcard-text {
+  min-width: 0;
+}
+
+.postcard-place {
   margin: 0;
   color: var(--muted);
   font-size: 0.875rem;
   font-weight: 700;
 }
 
-.hud-player {
+.postcard-name {
+  margin: 0.15rem 0 0.4rem;
+  font-size: 1.375rem;
+}
+
+.postcard-story {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: 1.75rem;
-  font-weight: var(--display-weight);
-  line-height: 1.1;
 }
 
-.hud-level {
-  margin-left: 0.35rem;
-  color: var(--link);
-  font-size: 1.125rem;
-  font-variant-numeric: tabular-nums;
+.postcard-more {
+  margin: 0.9rem 0 0.45rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
 }
 
-.hud-collection {
+.postcard-semesters {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
-
-.hud-collection p {
-  margin: 0;
-  font-size: 0.9375rem;
-}
-
-.hud-collection [data-collection] {
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.hud-explore {
-  padding: 0.5rem 1rem;
-  font-size: 0.9375rem;
-}
-
-/* The XP bar: earned (solid) then in progress (striped). Both start
-   empty and grow to their share once .is-filled is added. */
-.xp {
-  display: flex;
-  overflow: hidden;
-  height: 0.9rem;
-  border-radius: 999px;
-  background: var(--bg);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.xp-fill {
-  width: 0;
-  transition: width 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.is-filled .xp-fill {
-  width: var(--share);
-}
-
-.xp-earned {
-  background: var(--accent);
-}
-
-.xp-active {
-  background: repeating-linear-gradient(-45deg, var(--accent) 0 5px, transparent 5px 10px);
-  opacity: 0.5;
-}
-
-.xp-caption,
-.hud-hint {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.9375rem;
-}
-
-.xp-caption strong {
-  color: var(--ink);
-}
-
-.hud-complete {
-  margin: 0;
-  color: var(--link);
-  font-weight: 800;
-}
-
-/* Semester gems: shiny when cleared, pulsing when in progress,
-   empty when up next. */
-.hud-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
+  gap: 0.4rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.badge {
-  display: flex;
-  flex-direction: column;
+.postcard-semesters button {
+  display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.3rem 0.4rem;
-  border: 0;
+  gap: 0.4rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: none;
-  color: inherit;
+  background: var(--bg);
+  color: var(--ink);
   font: inherit;
+  font-size: 0.875rem;
+  font-weight: 700;
   cursor: pointer;
 }
 
-.badge:hover {
-  background: var(--bg);
-}
-
-.badge-gem {
-  position: relative;
-  width: 2.25rem;
-  height: 2rem;
-  background: var(--ink);
-  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
-}
-
-.badge-gem::before {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  background: linear-gradient(135deg, #FFFFFF 0 14%, var(--gem) 34% 100%);
-  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
-}
-
-.badge-active .badge-gem {
-  animation: pulse 1.8s ease-in-out infinite;
-}
-
-.badge-active .badge-gem::before {
-  background: linear-gradient(to top, var(--gem) 0 50%, var(--bg) 50%);
-}
-
-.badge-upcoming .badge-gem {
-  background: var(--muted);
-  opacity: 0.55;
-}
-
-.badge-upcoming .badge-gem::before {
-  background: var(--bg);
-}
-
-.badge-label {
+.postcard-count {
   color: var(--muted);
-  font-size: 0.75rem;
-  white-space: nowrap;
+  font-weight: 500;
 }
 
-.badge:hover .badge-label {
-  color: var(--ink);
+.postcard-next {
+  margin-top: 0.9rem;
+  padding: 0.55rem 1rem;
+  font-size: 0.9375rem;
 }
 
-/* The status dots, on course cards and in the legend. */
+.postcard-done {
+  margin: 0.9rem 0 0;
+  color: var(--link);
+  font-weight: 800;
+}
+
+/* Every course, by year: a heading, the dot legend, then the years. */
+.course-list-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.course-list-title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
 .course-legend {
   display: flex;
   flex-wrap: wrap;
@@ -836,6 +1131,7 @@ img {
   gap: 0.4rem;
 }
 
+/* Status dots, on the course cards and in the legend. */
 .course-state {
   width: 0.7rem;
   height: 0.7rem;
@@ -856,50 +1152,7 @@ img {
 }
 
 @keyframes pulse {
-  50% { transform: scale(1.25); opacity: 0.6; }
-}
-
-/* Type filters. */
-.course-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-bottom: 1.75rem;
-}
-
-.filter-chip {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.3rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--bg);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.filter-chip[data-type]::before {
-  content: "";
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 50%;
-  background: var(--type-color);
-}
-
-.filter-chip[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--bg);
-}
-
-.filter-count {
-  opacity: 0.65;
-  font-variant-numeric: tabular-nums;
+  50% { opacity: 0.6; transform: scale(1.25); }
 }
 
 /* Course cards: a button per course, with its type color down the
@@ -908,7 +1161,6 @@ img {
   display: block;
   padding: 0;
   border-top: 0;
-  transition: opacity 0.2s ease;
 }
 
 .course-card {
@@ -936,25 +1188,7 @@ img {
   align-self: center;
 }
 
-/* Courses this visitor has opened. */
-.course.is-seen .course-code {
-  color: var(--link);
-  font-weight: 700;
-}
-
-.course.is-dimmed {
-  opacity: 0.25;
-}
-
-.course.is-spotted .course-card {
-  animation: spotted 0.35s ease-in-out 2;
-}
-
-@keyframes spotted {
-  50% { background: var(--accent); color: var(--on-accent); }
-}
-
-/* A semester flashes when you jump to it from its gem. */
+/* A semester flashes when you jump to it from the College Station postcard. */
 .term {
   scroll-margin-top: 1.5rem;
   border-radius: 6px;
@@ -965,7 +1199,7 @@ img {
 }
 
 @keyframes term-flash {
-  0%, 35% { box-shadow: 0 0 0 6px var(--accent); background: var(--surface); }
+  0%, 35% { background: var(--surface); box-shadow: 0 0 0 6px var(--accent); }
   100%    { box-shadow: 0 0 0 6px transparent; }
 }
 
@@ -992,12 +1226,6 @@ img {
   padding: 1.4rem 1.5rem 1.25rem;
 }
 
-.entry-intro {
-  margin: 0 0 0.75rem;
-  color: var(--link);
-  font-weight: 800;
-}
-
 .entry-code {
   margin: 0;
   color: var(--muted);
@@ -1017,7 +1245,7 @@ img {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
-  margin: 1.1rem 0;
+  margin: 1.1rem 0 0;
 }
 
 .entry-stats div {
@@ -1034,12 +1262,6 @@ img {
 .entry-stats dd {
   margin: 0;
   font-weight: 700;
-}
-
-.entry-xp {
-  margin: 0;
-  color: var(--link);
-  font-weight: 800;
 }
 
 .entry-controls {
@@ -1791,68 +2013,56 @@ img {
   border-left-color: var(--dex-yellow);
 }
 
-/* Course Quest in the Pokémon theme: the stats panel uses the same
-   framed text-box look as About, with a green XP bar and type-colored
-   filter buttons. */
-[data-theme="pokemon"] .course-hud {
+/* Coursework in the Pokémon theme: a grassy map on a blue Gulf with
+   thick outlines, and the postcard in the same framed text-box look
+   as About. */
+[data-theme="pokemon"] .road-trip {
+  --map-sea: #9ED8F0;
+  --map-land: #C6E9A6;
+  --map-border: var(--ink);
+  --map-road: #FFFFFF;
+  --map-text: #1D2333;
+  --pin-line: var(--ink);
+}
+
+[data-theme="pokemon"] .trip-map {
   border: 4px solid var(--ink);
   border-radius: 14px;
+}
+
+[data-theme="pokemon"] .map-land {
+  stroke-width: 3;
+}
+
+[data-theme="pokemon"] .trip-pin.is-current .pin-body {
+  fill: var(--dex-yellow);
+}
+
+[data-theme="pokemon"] .trip-pin.is-current .pin-icon path {
+  stroke: var(--ink);
+}
+
+[data-theme="pokemon"] .trip-postcard {
+  border: 4px solid var(--ink);
+  border-radius: 14px;
+  background: #FFFFFF;
   box-shadow: inset 0 0 0 3px #FFFFFF, inset 0 0 0 6px #8FB2E6;
 }
 
-[data-theme="pokemon"] .hud-title {
-  color: var(--accent);
-  font-family: var(--font-display);
-  font-weight: 600;
-}
-
-[data-theme="pokemon"] .hud-level {
-  color: var(--accent);
-}
-
-[data-theme="pokemon"] .xp {
-  height: 1rem;
+[data-theme="pokemon"] :is(.trip-chip, .trip-step, .trip-zoom, .postcard-semesters button) {
   border: 2px solid var(--ink);
-  border-radius: 6px;
   background: #FFFFFF;
-  box-shadow: none;
-}
-
-[data-theme="pokemon"] .xp-earned {
-  background: linear-gradient(#86E37F, #3DB64A);
-}
-
-[data-theme="pokemon"] .xp-active {
-  background: repeating-linear-gradient(-45deg, var(--dex-yellow) 0 5px, #FFE89A 5px 10px);
-  opacity: 1;
-}
-
-[data-theme="pokemon"] .filter-chip {
-  border: 2px solid var(--ink);
-  border-radius: 6px;
   font-weight: 800;
 }
 
-[data-theme="pokemon"] .filter-chip[data-type] {
-  background: var(--type-color);
-  color: #1D2333;
+[data-theme="pokemon"] .trip-chip[aria-current="step"] {
+  background: var(--dex-yellow);
+  color: var(--ink);
 }
 
-[data-theme="pokemon"] .filter-chip:is([data-type="fighting"], [data-type="poison"], [data-type="ghost"], [data-type="dragon"], [data-type="dark"]) {
-  color: #FFFFFF;
-}
-
-[data-theme="pokemon"] .filter-chip[data-type]::before {
-  display: none;
-}
-
-[data-theme="pokemon"] .filter-chip[aria-pressed="true"] {
-  box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--ink);
-}
-
-[data-theme="pokemon"] .filter-chip[data-type][aria-pressed="true"] {
-  border-color: var(--ink);
-  background: var(--type-color);
+[data-theme="pokemon"] .trip-start {
+  border: 3px solid var(--ink);
+  background: #FFFFFF;
 }
 
 [data-theme="pokemon"] .course-card:hover {
@@ -1937,15 +2147,21 @@ img {
 }
 
 @media (max-width: 40rem) {
-  .course-hud {
+  .trip-svg {
+    aspect-ratio: 1 / 1;
+  }
+
+  .trip-mini {
+    width: 4.75rem;
+  }
+
+  .trip-postcard {
     padding: 1rem;
   }
 
-  .course-filters {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 0.4rem;
-    scrollbar-width: thin;
+  .postcard-icon {
+    width: 2.5rem;
+    height: 2.5rem;
   }
 
   .site-nav {
