@@ -83,14 +83,59 @@
       )
       .join("");
 
+  /* ---------- Course Quest: the coursework game ----------
+     Every course becomes a card you can open. Credit hours are XP,
+     each cleared course is a level, each semester is a badge, and
+     visitors collect the courses they open. */
+
+  // A semester's state, from its status:
+  //   cleared   no status (it's finished)
+  //   active    a status mentioning "progress", e.g. "In progress"
+  //   upcoming  any other status, e.g. "Registered"
+  const termState = (term) =>
+    !term.status ? "cleared" : /progress/i.test(term.status) ? "active" : "upcoming";
+
+  // "ECEN 248" -> its subject's type from courseTypes, e.g. "Electric".
+  const typeOf = (code = "") => (SITE.courseTypes || {})[code.split(" ")[0]] || "Normal";
+
+  // "Fall 2026" -> "term-fall-2026", for linking to a semester.
+  const termId = (term) => "term-" + term.term.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+  // Every course in order, with its semester, state, type and position.
+  const TERMS = (SITE.coursework || []).flatMap((stage) => stage.terms || []);
+  const COURSES = TERMS.flatMap((term) =>
+    (term.courses || []).map((course) => ({
+      ...course,
+      credits: course.credits || 0,
+      termRef: term,
+      termName: term.term,
+      state: termState(term),
+      status: term.status || "Cleared",
+      type: typeOf(course.code),
+    }))
+  ).map((course, index) => ({ ...course, index }));
+
+  const STATE_NAMES = { cleared: "cleared", active: "in progress", upcoming: "up next" };
+
+  // One course card: a button that opens the course's entry.
+  const courseCard = (course) => `
+    <li class="course course-${course.state}" data-type="${esc(course.type.toLowerCase())}" data-code="${esc(course.code)}">
+      <button type="button" class="course-card" data-course="${course.index}">
+        <span class="course-code">${esc(course.code)}</span>
+        <span class="course-name">${esc(course.name)}</span>
+        <span class="course-state state-${course.state}" aria-hidden="true"></span>
+        <span class="sr-only">, ${STATE_NAMES[course.state]}</span>
+      </button>
+    </li>`;
+
   // A semester: "Fall 2026" plus an optional status tag, then its courses.
   const termBlock = (term) => `
-    <div class="term">
+    <div class="term" id="${termId(term)}">
       <h4 class="term-name">
         ${esc(term.term)}
         ${term.status ? `<span class="term-status">${esc(term.status)}</span>` : ""}
       </h4>
-      <ul class="courses">${courseItems(term.courses || [])}</ul>
+      <ul class="courses">${COURSES.filter((course) => course.termRef === term).map(courseCard).join("")}</ul>
     </div>`;
 
   // Drawings for the coursework stages (Pokémon theme). They're
@@ -317,6 +362,79 @@
         })
         .join(""),
 
+    // Course Quest's stats panel: level, XP bar, a badge per semester,
+    // and the visitor's own collection of courses they've opened.
+    "course-hud": () => {
+      if (!COURSES.length) return "";
+      const inState = (state) => COURSES.filter((course) => course.state === state);
+      const xp = (list) => list.reduce((total, course) => total + course.credits, 0);
+      const cleared = inState("cleared");
+      const earned = xp(cleared);
+      const active = xp(inState("active"));
+      const upcoming = xp(inState("upcoming"));
+      const share = (part) => `${((part / (earned + active + upcoming)) * 100).toFixed(2)}%`;
+
+      // Gem colors for the semester badges, in order.
+      const GEMS = ["#F7D02C", "#6390F0", "#7AC74C", "#EE8130", "#F95587", "#96D9D6", "#A98FF3"];
+      const badges = TERMS.map((term, i) => {
+        const state = termState(term);
+        return `
+          <li>
+            <button type="button" class="badge badge-${state}" data-jump="${termId(term)}" style="--gem: ${GEMS[i % GEMS.length]}"
+              aria-label="${esc(term.term)}, ${STATE_NAMES[state]}. Jump to this semester.">
+              <span class="badge-gem" aria-hidden="true"></span>
+              <span class="badge-label" aria-hidden="true">${esc(term.term)}</span>
+            </button>
+          </li>`;
+      }).join("");
+
+      return `
+        <div class="hud-top">
+          <div>
+            <p class="hud-title">Course Quest</p>
+            <p class="hud-player">
+              ${esc(SITE.name.split(" ")[0])}
+              <span class="hud-level" title="One level for every course cleared">Lv. <span data-count="${cleared.length}">${cleared.length}</span></span>
+            </p>
+          </div>
+          <div class="hud-collection">
+            <p><span data-collection>0</span> / ${COURSES.length} courses discovered</p>
+            <button type="button" class="button hud-explore" data-explore>Explore a random course</button>
+          </div>
+        </div>
+        <div class="xp" role="img" aria-label="${earned} XP earned, ${active} in progress, ${upcoming} registered">
+          <span class="xp-fill xp-earned" style="--share: ${share(earned)}"></span>
+          <span class="xp-fill xp-active" style="--share: ${share(active)}"></span>
+        </div>
+        <p class="xp-caption">
+          <strong><span data-count="${earned}">${earned}</span> XP</strong> earned from ${cleared.length} cleared courses
+          (1 XP per credit hour), with ${active} more in progress and ${upcoming} registered.
+        </p>
+        <ul class="hud-badges">${badges}</ul>
+        <p class="hud-hint">Open a course to add it to your collection. Find all ${COURSES.length} to complete it.</p>
+        <ul class="course-legend" aria-hidden="true">
+          <li><span class="course-state state-cleared"></span>Cleared</li>
+          <li><span class="course-state state-active"></span>In progress</li>
+          <li><span class="course-state state-upcoming"></span>Up next</li>
+        </ul>
+        <p class="hud-complete" hidden>Collection complete! You've discovered every course.</p>`;
+    },
+
+    // Buttons that highlight one type of course, most common first.
+    "course-filters": () => {
+      const types = [...new Set(COURSES.map((course) => course.type))];
+      const count = (type) => COURSES.filter((course) => course.type === type).length;
+      types.sort((a, b) => count(b) - count(a));
+      const chip = (value, label, n, typed = false) => `
+        <button type="button" class="filter-chip" data-filter="${value}"${typed ? ` data-type="${value}"` : ""} aria-pressed="${value === "all"}">
+          ${label} <span class="filter-count">${n}</span>
+        </button>`;
+      return (
+        chip("all", "All", COURSES.length) +
+        types.map((type) => chip(esc(type.toLowerCase()), esc(type), count(type), true)).join("")
+      );
+    },
+
     avatar: () => (SITE.photo ? `<img src="${esc(url(SITE.photo))}" alt="">` : esc(initials())),
 
     // The big buttons on links.html: your contact links, then
@@ -457,6 +575,185 @@
     window.addEventListener("scroll", queueUpdate, { passive: true });
     window.addEventListener("resize", queueUpdate);
     updateEggs();
+  }
+
+  /* ---------- Course Quest: making it playable ---------- */
+
+  const game = document.getElementById("course-game");
+  if (game && COURSES.length) {
+    const status = document.getElementById("course-game-status");
+    const smooth = reduceMotion ? "auto" : "smooth";
+
+    // The visitor's collection: codes of the courses they've opened,
+    // saved in their browser so it's still there when they come back.
+    let seen = new Set();
+    try {
+      seen = new Set(JSON.parse(localStorage.getItem("course-quest") || "[]"));
+    } catch (error) {}
+    const save = () => {
+      try {
+        localStorage.setItem("course-quest", JSON.stringify([...seen]));
+      } catch (error) {}
+    };
+    const discovered = () => COURSES.filter((course) => seen.has(course.code)).length;
+
+    const refreshCollection = () => {
+      game.querySelectorAll(".course[data-code]").forEach((item) => {
+        item.classList.toggle("is-seen", seen.has(item.dataset.code));
+      });
+      game.querySelector("[data-collection]").textContent = discovered();
+      const complete = discovered() === COURSES.length;
+      game.classList.toggle("is-complete", complete);
+      game.querySelector(".hud-complete").hidden = !complete;
+    };
+    refreshCollection();
+
+    // The entry window that opens for a course. It's built once, and
+    // each course just fills in its fields.
+    const entry = document.createElement("dialog");
+    entry.className = "course-entry";
+    entry.setAttribute("aria-labelledby", "course-entry-name");
+    entry.innerHTML = `
+      <div class="entry-frame">
+        <div class="entry-screen">
+          <p class="entry-intro" data-field="intro" hidden></p>
+          <p class="entry-code" data-field="code"></p>
+          <h3 class="entry-name" id="course-entry-name" data-field="name"></h3>
+          <p class="entry-type" data-field="type"></p>
+          <dl class="entry-stats">
+            <div><dt>Semester</dt><dd data-field="term"></dd></div>
+            <div><dt>Credits</dt><dd data-field="credits"></dd></div>
+            <div><dt>Status</dt><dd data-field="status"></dd></div>
+          </dl>
+          <p class="entry-xp" data-field="xp"></p>
+        </div>
+        <div class="entry-controls">
+          <button type="button" class="entry-nav" data-entry="prev" aria-label="Previous course">◀</button>
+          <span class="entry-count" data-field="count"></span>
+          <button type="button" class="entry-nav" data-entry="next" aria-label="Next course">▶</button>
+          <button type="button" class="entry-close" data-entry="close">Close</button>
+        </div>
+      </div>`;
+    document.body.append(entry);
+    const field = (name) => entry.querySelector(`[data-field="${name}"]`);
+    let current = 0;
+
+    const showCourse = (index, intro = "") => {
+      current = (index + COURSES.length) % COURSES.length;
+      const course = COURSES[current];
+      const isNew = !seen.has(course.code);
+      seen.add(course.code);
+      save();
+      refreshCollection();
+
+      const finished = isNew && discovered() === COURSES.length;
+      field("intro").hidden = !(intro || finished);
+      field("intro").textContent = finished ? "That's all of them. Collection complete!" : intro;
+      entry.dataset.type = course.type.toLowerCase(); // sets the window's color stripe
+      field("code").textContent = course.code;
+      field("name").textContent = course.name;
+      field("type").innerHTML = `<span class="type type-${esc(course.type.toLowerCase())}">${esc(course.type)}</span>`;
+      field("term").textContent = course.termName;
+      field("credits").textContent = course.credits;
+      field("status").textContent = course.status;
+      field("xp").textContent = !course.credits
+        ? "No credit hours, so no XP."
+        : course.state === "cleared"
+          ? `+${course.credits} XP earned`
+          : `+${course.credits} XP when cleared`;
+      field("count").textContent = `${current + 1} / ${COURSES.length}`;
+      if (!entry.open) entry.showModal();
+    };
+
+    // Closing puts the keyboard focus back on the course you ended on.
+    entry.addEventListener("close", () => {
+      game.querySelector(`[data-course="${current}"]`)?.focus();
+    });
+    entry.addEventListener("click", (event) => {
+      if (event.target === entry) entry.close(); // a click on the dimmed backdrop
+      const action = event.target.closest("[data-entry]")?.dataset.entry;
+      if (action === "prev") showCourse(current - 1);
+      if (action === "next") showCourse(current + 1);
+      if (action === "close") entry.close();
+    });
+    entry.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowLeft") showCourse(current - 1);
+      if (event.key === "ArrowRight") showCourse(current + 1);
+    });
+
+    // Explore: jump to a random course the visitor hasn't opened yet.
+    const explore = () => {
+      const unseen = COURSES.filter((course) => !seen.has(course.code));
+      const pool = unseen.length ? unseen : COURSES;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      const card = game.querySelector(`[data-course="${pick.index}"]`);
+      card.scrollIntoView({ behavior: smooth, block: "center" });
+      card.parentElement.classList.add("is-spotted");
+      setTimeout(() => {
+        card.parentElement.classList.remove("is-spotted");
+        showCourse(pick.index, unseen.length ? "You found a new course!" : "You've seen them all, but here's one again.");
+      }, reduceMotion ? 0 : 700);
+    };
+
+    // Highlight one type of course and fade the rest.
+    const filterBy = (value, chip) => {
+      game.querySelectorAll("[data-filter]").forEach((other) => other.setAttribute("aria-pressed", String(other === chip)));
+      const matches = COURSES.filter((course) => value === "all" || course.type.toLowerCase() === value);
+      game.querySelectorAll(".course[data-type]").forEach((item) => {
+        item.classList.toggle("is-dimmed", value !== "all" && item.dataset.type !== value);
+      });
+      status.textContent = value === "all"
+        ? `Showing all ${COURSES.length} courses.`
+        : `Highlighting ${matches.length} ${chip.firstChild.textContent.trim()} courses.`;
+    };
+
+    game.addEventListener("click", (event) => {
+      const card = event.target.closest("[data-course]");
+      if (card) showCourse(Number(card.dataset.course));
+
+      const chip = event.target.closest("[data-filter]");
+      if (chip) filterBy(chip.dataset.filter, chip);
+
+      if (event.target.closest("[data-explore]")) explore();
+
+      // Badges jump to their semester and flash it.
+      const badge = event.target.closest("[data-jump]");
+      if (badge) {
+        const term = document.getElementById(badge.dataset.jump);
+        term.scrollIntoView({ behavior: smooth, block: "start" });
+        term.classList.remove("is-flashing");
+        void term.offsetWidth; // restart the animation if it's already played
+        term.classList.add("is-flashing");
+      }
+    });
+
+    // The XP bar fills up (and the numbers count up) the first time the
+    // stats panel scrolls into view.
+    const hud = game.querySelector(".course-hud");
+    const fill = () => {
+      hud.classList.add("is-filled");
+      if (reduceMotion) return;
+      hud.querySelectorAll("[data-count]").forEach((number) => {
+        const target = Number(number.dataset.count);
+        const start = performance.now();
+        const tick = (now) => {
+          const t = Math.min(1, (now - start) / 1200);
+          number.textContent = Math.round(target * (1 - Math.pow(1 - t, 3)));
+          if (t < 1) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+    };
+    if (reduceMotion || !("IntersectionObserver" in window)) {
+      fill();
+    } else {
+      const hudObserver = new IntersectionObserver((entries) => {
+        if (!entries[0].isIntersecting) return;
+        fill();
+        hudObserver.disconnect();
+      }, { threshold: 0.5 });
+      hudObserver.observe(hud);
+    }
   }
 
   // <body data-title="Resume"> becomes "Resume | Krish Pokle".
